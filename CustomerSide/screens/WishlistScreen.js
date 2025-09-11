@@ -33,6 +33,40 @@ import { auth, db } from "../Backend/firebaseConfig";
 
 const { width } = Dimensions.get("window");
 
+// Enhanced Empty State Component
+const EmptyWishlistState = ({ navigation }) => (
+  <View style={styles.emptyStateContainer}>
+    <View style={styles.emptyIconContainer}>
+      <Ionicons name="heart-outline" size={80} color="#E0D3C7" />
+      <View style={styles.sparkleContainer}>
+        <Icon name="star-four-points" size={16} color="#A68B69" style={[styles.sparkle, styles.sparkle1]} />
+        <Icon name="star-four-points" size={12} color="#D4B996" style={[styles.sparkle, styles.sparkle2]} />
+        <Icon name="star-four-points" size={14} color="#A68B69" style={[styles.sparkle, styles.sparkle3]} />
+      </View>
+    </View>
+    
+    <Text style={styles.emptyTitle}>Your Wishlist Awaits</Text>
+    <Text style={styles.emptySubtitle}>
+      Save items you love and never lose track of your favorites
+    </Text>
+    
+    <TouchableOpacity 
+      style={styles.exploreButton}
+      onPress={() => navigation.navigate("Home")}
+    >
+      <Icon name="compass-outline" size={20} color="#FFF" />
+      <Text style={styles.exploreButtonText}>Start Exploring</Text>
+    </TouchableOpacity>
+    
+    <View style={styles.tipsContainer}>
+      <View style={styles.tipItem}>
+        <Icon name="heart" size={16} color="#A68B69" />
+        <Text style={styles.tipText}>Tap the heart icon on any product</Text>
+      </View>
+    </View>
+  </View>
+);
+
 export default function WishlistScreen() {
   const navigation = useNavigation();
   const [items, setItems] = useState([]);
@@ -65,7 +99,6 @@ export default function WishlistScreen() {
 
   return () => unsub();
 }, []);
-
 
   const removeFromWishlist = async (itemId) => {
     const user = auth.currentUser;
@@ -196,7 +229,7 @@ export default function WishlistScreen() {
         <Text style={styles.headerTitle}>Wishlist</Text>
 
         {/* Header cart icon now navigates to CartScreen */}
-        <TouchableOpacity style={styles.iconButton} onPress={() => navigation.navigate("CartScreen")}>
+        <TouchableOpacity style={styles.iconButton} onPress={() => navigation.navigate("Cart")}>
           <Icon name="cart-outline" size={28} color="#000" />
         </TouchableOpacity>
       </View>
@@ -209,11 +242,7 @@ export default function WishlistScreen() {
         renderItem={renderItem}
         contentContainerStyle={styles.flatListContent}
         showsVerticalScrollIndicator={false}
-        ListEmptyComponent={() => (
-          <Text style={{ textAlign: "center", marginTop: 20, fontFamily: "Montserrat_400Regular" }}>
-            Your wishlist is empty
-          </Text>
-        )}
+        ListEmptyComponent={() => <EmptyWishlistState navigation={navigation} />}
       />
     </View>
   );
@@ -291,5 +320,95 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: 10,
     fontFamily: "Montserrat_400Regular",
+  },
+  
+  // Enhanced Empty State Styles
+  emptyStateContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 40,
+    paddingVertical: 60,
+  },
+  emptyIconContainer: {
+    position: "relative",
+    marginBottom: 30,
+  },
+  sparkleContainer: {
+    position: "absolute",
+    width: 120,
+    height: 120,
+    top: -20,
+    left: -20,
+  },
+  sparkle: {
+    position: "absolute",
+  },
+  sparkle1: {
+    top: 15,
+    right: 10,
+  },
+  sparkle2: {
+    bottom: 25,
+    left: 15,
+  },
+  sparkle3: {
+    top: 35,
+    left: 5,
+  },
+  emptyTitle: {
+    fontFamily: "LeagueSpartan_700Bold",
+    fontSize: 24,
+    color: "#333",
+    marginBottom: 12,
+    textAlign: "center",
+  },
+  emptySubtitle: {
+    fontFamily: "Montserrat_400Regular",
+    fontSize: 16,
+    color: "#666",
+    textAlign: "center",
+    lineHeight: 24,
+    marginBottom: 30,
+  },
+  exploreButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#A68B69",
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 25,
+    marginBottom: 40,
+    shadowColor: "#A68B69",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  exploreButtonText: {
+    fontFamily: "Montserrat_600SemiBold",
+    fontSize: 16,
+    color: "#FFF",
+    marginLeft: 8,
+  },
+  tipsContainer: {
+    alignItems: "flex-start",
+  },
+  tipItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    backgroundColor: "#FFF",
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: "#E8E8E8",
+  },
+  tipText: {
+    fontFamily: "Montserrat_400Regular",
+    fontSize: 14,
+    color: "#666",
+    marginLeft: 10,
   },
 });

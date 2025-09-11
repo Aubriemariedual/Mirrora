@@ -12,7 +12,6 @@
   import CompleteProfileScreen from "../screens/CompleteProfileScreen";
   import ProductScreen from "../screens/ProductScreen";
   import MessageScreen from "../screens/MessageScreen";
-  import HelpAndSupportScreen from "../screens/HelpAndSupportScreen";
   import CustomizationScreen from "../screens/CustomizationScreen";
   import ProductListScreen from "../screens/ProductListScreen";
   import ChatbotScreen from "../screens/ChatbotScreen";
@@ -72,7 +71,6 @@
           {/* Other stack screens */}
           <Stack.Screen name="ProductScreen" component={ProductScreen} />
           <Stack.Screen name="MessageScreen" component={MessageScreen} />
-          <Stack.Screen name="HelpAndSupportScreen" component={HelpAndSupportScreen} />
           <Stack.Screen name="CustomizationScreen" component={CustomizationScreen} />
           <Stack.Screen name="ProductListScreen" component={ProductListScreen} />
           <Stack.Screen name="ChatbotScreen" component={ChatbotScreen} />

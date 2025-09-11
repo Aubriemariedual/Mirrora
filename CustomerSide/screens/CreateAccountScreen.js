@@ -19,7 +19,8 @@ import DateTimePickerModal from 'react-native-modal-datetime-picker';
 // --- Firebase Imports ---
 import { createUserWithEmailAndPassword, updateProfile, sendEmailVerification } from 'firebase/auth';
 // Make sure this path is correct for your project
-import { auth } from '../Backend/firebaseConfig';
+import { doc, setDoc } from "firebase/firestore";
+import { auth, db } from '../Backend/firebaseConfig';
 
 // Font imports
 import { useFonts as useLeagueSpartan, LeagueSpartan_700Bold } from "@expo-google-fonts/league-spartan";
@@ -196,14 +197,6 @@ export default function CreateAccountScreen({ navigation }) {
                     setModalVisible(true);
                     return false;
                 }
-                if (!email.toLowerCase().endsWith("@gmail.com")) {
-                    setModalTitle('Invalid Email');
-                    setModalMessage('Email must end with @gmail.com');
-                    setModalIcon('close-circle-outline');
-                    setModalIconColor('#F44336');
-                    setModalVisible(true);
-                    return false;
-                }
                 break;
             case 2:
                 if (!password || !confirmPassword) {
@@ -267,8 +260,27 @@ export default function CreateAccountScreen({ navigation }) {
 
     try {
         const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+        const user = userCredential.user;
 
         await updateProfile(userCredential.user, { displayName: fullName });
+
+        await setDoc(doc(db, "users", user.uid), {
+            firstName,
+            middleInitial,
+            lastName,
+            phoneNumber,
+            email,
+            address,
+            birthDate,
+            gender,
+            notifications: {
+                systemEmail: true,
+                systemSms: false,
+                marketingEmail: true,
+                marketingSms: false,
+            },
+            createdAt: new Date(),
+        });
 
         // Send email verification
         await sendEmailVerification(userCredential.user);

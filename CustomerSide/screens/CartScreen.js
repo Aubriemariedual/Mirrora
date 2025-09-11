@@ -4,7 +4,6 @@ import { useNavigation } from "@react-navigation/native";
 import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import { useFonts as useLeagueSpartan, LeagueSpartan_700Bold } from "@expo-google-fonts/league-spartan";
 import { useFonts as useMontserrat, Montserrat_400Regular, Montserrat_600SemiBold } from "@expo-google-fonts/montserrat";
-import BottomNavigationBar from '../components/BottomNavigationBar';
 
 // Firebase
 import { auth, db } from "../Backend/firebaseConfig";
@@ -142,13 +141,13 @@ export default function CartScreen() {
       // create order under orders/{uid}/orders/{orderId}
       const ordersCollection = collection(db, "orders", user.uid, "orders");
       const orderRef = collection(db, "orders"); // root collection
-await setDoc(doc(orderRef), {
-    items: selectedItems,
-    total: totalAmount,
-    status: "Pending",
-    createdAt: serverTimestamp(),
-    userID: user.uid,  // important!
-});
+      await setDoc(doc(orderRef), {
+        items: selectedItems,
+        total: totalAmount,
+        status: "Pending",
+        createdAt: serverTimestamp(),
+        userID: user.uid,  // important!
+      });
 
       // delete only selected items from cart using batch
       const batch = writeBatch(db);
@@ -176,7 +175,9 @@ await setDoc(doc(orderRef), {
           </View>
         </TouchableOpacity>
 
-        <Image source={{ uri: item.imageUrl }} style={styles.cartItemImage} />
+        {/* This is the corrected line */}
+        <Image source={{ uri: item.imageUrl || 'https://via.placeholder.com/80' }} style={styles.cartItemImage} />
+
         <View style={styles.cartItemDetails}>
           <Text style={styles.cartItemName}>{item.name}</Text>
           <Text style={styles.cartItemSize}>{/* optional size */}</Text>
@@ -200,6 +201,58 @@ await setDoc(doc(orderRef), {
     );
   };
 
+  // Enhanced Empty Cart Component
+  const EmptyCartComponent = () => (
+    <View style={styles.emptyCartContainer}>
+      <View style={styles.emptyCartIconContainer}>
+        <View style={styles.cartIconBackground}>
+          <Icon name="cart-outline" size={60} color="#A68B69" />
+        </View>
+        <View style={styles.decorativeCircle1} />
+        <View style={styles.decorativeCircle2} />
+        <View style={styles.decorativeCircle3} />
+      </View>
+      
+      <Text style={styles.emptyCartTitle}>Your Cart is Empty</Text>
+      <Text style={styles.emptyCartSubtitle}>
+        Looks like you haven't added{'\n'}anything to your cart yet
+      </Text>
+      
+      <View style={styles.emptyCartSuggestions}>
+        <TouchableOpacity
+          style={styles.suggestionItem}
+          onPress={() => navigation.navigate('Wishlist')}
+        >
+          <Icon name="heart" size={16} color="#FF6B6B" />
+          <Text style={styles.suggestionText}>Check your wishlist</Text>
+        </TouchableOpacity>
+        <View style={styles.suggestionItem}>
+          <Icon name="star" size={16} color="#FFD93D" />
+          <Text style={styles.suggestionText}>Browse featured items</Text>
+        </View>
+        <View style={styles.suggestionItem}>
+          <Icon name="fire" size={16} color="#FF8C42" />
+          <Text style={styles.suggestionText}>Explore trending products</Text>
+        </View>
+      </View>
+      
+      <TouchableOpacity 
+        style={styles.startShoppingButton}
+        onPress={() => navigation.navigate('Home')} // Adjust navigation as needed
+      >
+        <Text style={styles.startShoppingButtonText}>Start Shopping</Text>
+        <Icon name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
+      </TouchableOpacity>
+      
+      <TouchableOpacity 
+        style={styles.browseButton}
+        onPress={() => navigation.navigate('Categories')} // Adjust navigation as needed
+      >
+        <Text style={styles.browseButtonText}>Browse Categories</Text>
+      </TouchableOpacity>
+    </View>
+  );
+
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
@@ -210,13 +263,13 @@ await setDoc(doc(orderRef), {
 
   return (
     <View style={styles.container}>
-      {/* Header */}
+      {/* The top navigation bar is controlled by your StackNavigator.js */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Icon name="chevron-left" size={28} color="#000" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Cart</Text>
-        <TouchableOpacity>
+        <TouchableOpacity onPress={() => navigation.navigate('Wishlist')}>
           <Icon name="heart-outline" size={24} color="#000" />
         </TouchableOpacity>
       </View>
@@ -226,42 +279,38 @@ await setDoc(doc(orderRef), {
         keyExtractor={(item) => item.id}
         renderItem={renderCartItem}
         contentContainerStyle={styles.cartList}
-        ListEmptyComponent={() => (
-          <View style={{ padding: 20 }}>
-            <Text style={{ textAlign: 'center' }}>Your cart is empty</Text>
-          </View>
-        )}
+        ListEmptyComponent={EmptyCartComponent}
       />
 
-      {/* Bottom Bar */}
-      <View style={styles.bottomBar}>
-        <TouchableOpacity onPress={handleSelectAll} style={styles.selectAllContainer}>
-          <View style={[styles.checkbox, cartItems.length > 0 && cartItems.every(item => selectedMap[item.id]) && styles.checkedCheckbox]}>
-            {cartItems.length > 0 && cartItems.every(item => selectedMap[item.id]) && <Icon name="check" size={16} color="#fff" />}
-          </View>
-          <Text style={styles.selectAllText}>All</Text>
-        </TouchableOpacity>
-
-        <View style={styles.totalContainer}>
-          <Text style={styles.totalAmountText}>₱ {totalAmount.toLocaleString()}</Text>
-          <TouchableOpacity
-            style={[styles.checkoutButton, selectedItems.length === 0 && styles.disabledButton]}
-            disabled={selectedItems.length === 0}
-            onPress={handleCheckout}
-          >
-            <Text style={styles.checkoutButtonText}>
-              Check Out ({selectedItems.length})
-            </Text>
+      {/* Bottom bar - only show when cart has items */}
+      {cartItems.length > 0 && (
+        <View style={styles.bottomBar}>
+          <TouchableOpacity onPress={handleSelectAll} style={styles.selectAllContainer}>
+            <View style={[styles.checkbox, cartItems.length > 0 && cartItems.every(item => selectedMap[item.id]) && styles.checkedCheckbox]}>
+              {cartItems.length > 0 && cartItems.every(item => selectedMap[item.id]) && <Icon name="check" size={16} color="#fff" />}
+            </View>
+            <Text style={styles.selectAllText}>All</Text>
           </TouchableOpacity>
-        </View>
-      </View>
 
-      <BottomNavigationBar navigation={navigation} />
+          <View style={styles.totalContainer}>
+            <Text style={styles.totalAmountText}>₱ {totalAmount.toLocaleString()}</Text>
+            <TouchableOpacity
+              style={[styles.checkoutButton, selectedItems.length === 0 && styles.disabledButton]}
+              disabled={selectedItems.length === 0}
+              onPress={handleCheckout}
+            >
+              <Text style={styles.checkoutButtonText}>
+                Check Out ({selectedItems.length})
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
     </View>
   );
 }
 
-/* Reuse your earlier styles naming/values */
+/* Enhanced styles with empty cart design */
 const styles = StyleSheet.create({
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   container: { flex: 1, backgroundColor: '#F9F9F9' },
@@ -312,7 +361,7 @@ const styles = StyleSheet.create({
   quantityText: { paddingHorizontal: 12, fontFamily: 'Montserrat_600SemiBold' },
   bottomBar: {
     position: 'absolute',
-    bottom: 60,
+    bottom: 0,
     left: 0,
     right: 0,
     flexDirection: 'row',
@@ -332,4 +381,133 @@ const styles = StyleSheet.create({
   checkoutButton: { backgroundColor: '#A68B69', borderRadius: 25, paddingVertical: 12, paddingHorizontal: 25 },
   checkoutButtonText: { fontFamily: 'Montserrat_600SemiBold', fontSize: 14, color: '#fff' },
   disabledButton: { backgroundColor: '#D9D9D9' },
+  
+  // Enhanced Empty Cart Styles
+  emptyCartContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 40,
+    paddingVertical: 60,
+    backgroundColor: '#F9F9F9',
+  },
+  emptyCartIconContainer: {
+    position: 'relative',
+    marginBottom: 40,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  cartIconBackground: {
+    width: 120,
+    height: 120,
+    backgroundColor: '#fff',
+    borderRadius: 60,
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#A68B69',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.15,
+    shadowRadius: 20,
+    elevation: 8,
+    borderWidth: 3,
+    borderColor: '#F0F0F0',
+  },
+  decorativeCircle1: {
+    position: 'absolute',
+    width: 20,
+    height: 20,
+    backgroundColor: '#FFD93D',
+    borderRadius: 10,
+    top: -10,
+    right: -10,
+  },
+  decorativeCircle2: {
+    position: 'absolute',
+    width: 15,
+    height: 15,
+    backgroundColor: '#FF6B6B',
+    borderRadius: 7.5,
+    bottom: -5,
+    left: -5,
+  },
+  decorativeCircle3: {
+    position: 'absolute',
+    width: 12,
+    height: 12,
+    backgroundColor: '#4ECDC4',
+    borderRadius: 6,
+    top: 20,
+    left: -15,
+  },
+  emptyCartTitle: {
+    fontFamily: 'LeagueSpartan_700Bold',
+    fontSize: 28,
+    color: '#2C2C2C',
+    marginBottom: 10,
+    textAlign: 'center',
+  },
+  emptyCartSubtitle: {
+    fontFamily: 'Montserrat_400Regular',
+    fontSize: 16,
+    color: '#777',
+    textAlign: 'center',
+    lineHeight: 24,
+    marginBottom: 30,
+  },
+  emptyCartSuggestions: {
+    alignItems: 'center',
+    marginBottom: 40,
+  },
+  suggestionItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+    paddingHorizontal: 20,
+    paddingVertical: 8,
+    backgroundColor: '#fff',
+    borderRadius: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  suggestionText: {
+    fontFamily: 'Montserrat_400Regular',
+    fontSize: 14,
+    color: '#555',
+    marginLeft: 8,
+  },
+  startShoppingButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#A68B69',
+    paddingHorizontal: 30,
+    paddingVertical: 15,
+    borderRadius: 30,
+    marginBottom: 15,
+    shadowColor: '#A68B69',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  startShoppingButtonText: {
+    fontFamily: 'Montserrat_600SemiBold',
+    fontSize: 16,
+    color: '#fff',
+  },
+  browseButton: {
+    paddingHorizontal: 30,
+    paddingVertical: 12,
+    borderRadius: 25,
+    borderWidth: 2,
+    borderColor: '#A68B69',
+    backgroundColor: 'transparent',
+  },
+  browseButtonText: {
+    fontFamily: 'Montserrat_600SemiBold',
+    fontSize: 14,
+    color: '#A68B69',
+  },
 });

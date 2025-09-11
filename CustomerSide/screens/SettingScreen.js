@@ -16,17 +16,12 @@ import { useNavigation } from "@react-navigation/native";
 import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import { useFonts as useMontserrat, Montserrat_400Regular, Montserrat_600SemiBold } from "@expo-google-fonts/montserrat";
 import { useFonts as useLeagueSpartan, LeagueSpartan_700Bold } from "@expo-google-fonts/league-spartan";
-import BottomNavigationBar from '../components/BottomNavigationBar';
+import { getAuth } from "firebase/auth";
+import { doc, getDoc, deleteDoc, setDoc } from "firebase/firestore";
+import { db } from "../Backend/firebaseConfig";
+import { deleteUser } from "firebase/auth";
 
-// Temporary data for the account information screen, replace with real data fetching
-const TEMP_USER_DATA = {
-    email: 'ninongry@email.com',
-    name: 'Nina Ongry',
-    password: '••••••',
-    firstName: 'Julie',
-    lastName: 'Utrera',
-    phoneNumber: '092248513 giga stories'
-};
+
 
 const SettingsScreen = () => {
     const navigation = useNavigation();
@@ -36,12 +31,90 @@ const SettingsScreen = () => {
     const [showAddCardModal, setShowAddCardModal] = useState(false);
 
     const [currentTab, setCurrentTab] = useState('accountData');
-    const [accountEmail, setAccountEmail] = useState(TEMP_USER_DATA.email);
-    const [accountPassword, setAccountPassword] = useState(TEMP_USER_DATA.password);
-    const [accountName, setAccountName] = useState(TEMP_USER_DATA.name);
-    const [accountFirstName, setAccountFirstName] = useState(TEMP_USER_DATA.firstName);
-    const [accountLastName, setAccountLastName] = useState(TEMP_USER_DATA.lastName);
-    const [accountPhoneNumber, setAccountPhoneNumber] = useState(TEMP_USER_DATA.phoneNumber);
+    const [accountEmail, setAccountEmail] = useState('');
+    const [accountName, setAccountName] = useState('');
+    const [accountFirstName, setAccountFirstName] = useState('');
+    const [accountLastName, setAccountLastName] = useState('');
+    const [accountPhoneNumber, setAccountPhoneNumber] = useState('');
+
+const saveAccountInfo = async () => {
+    try {
+        const auth = getAuth();
+        const userId = auth.currentUser.uid; // <-- real user ID
+        const userRef = doc(db, "users", userId);
+
+        await setDoc(
+            userRef,
+            {
+                email: accountEmail,
+                firstName: accountFirstName,
+                lastName: accountLastName,
+                phoneNumber: accountPhoneNumber,
+            },
+            { merge: true } // prevents overwriting other fields
+        );
+
+        alert("Account info saved successfully!");
+        setShowAccountInfo(false);
+    } catch (error) {
+        console.log("Error saving account info:", error);
+        alert("Failed to save account info.");
+    }
+};
+
+    useEffect(() => {
+    const fetchAccountInfo = async () => {
+        try {
+            const auth = getAuth();
+            const userId = auth.currentUser.uid; // <-- get real user ID
+            const userRef = doc(db, "users", userId);
+            const userSnap = await getDoc(userRef);
+
+            if (userSnap.exists()) {
+                const data = userSnap.data();
+                setAccountEmail(data.email || "");
+                setAccountFirstName(data.firstName || "");
+                setAccountLastName(data.lastName || "");
+                setAccountPhoneNumber(data.phoneNumber || "");
+            }
+        } catch (error) {
+            console.log("Error fetching account info:", error);
+        }
+    };
+
+    if (showAccountInfo) fetchAccountInfo();
+}, [showAccountInfo]);
+
+const deleteAccount = async () => {
+    try {
+        const auth = getAuth();
+        const user = auth.currentUser;
+
+        if (!user) {
+            alert("No user logged in.");
+            return;
+        }
+
+        const userId = user.uid;
+
+        // Delete Firestore document
+        await deleteDoc(doc(db, "users", userId));
+
+        // Delete Firebase Auth account
+        await deleteUser(user);
+
+        alert("Account deleted successfully!");
+        // Optionally navigate back to login or splash screen
+        navigation.reset({
+            index: 0,
+            routes: [{ name: "SignIn" }], // replace with your login screen
+        });
+
+    } catch (error) {
+        console.log("Error deleting account:", error);
+        alert("Failed to delete account. You may need to re-login and try again.");
+    }
+};
 
     // New states for the add card form
     const [cardName, setCardName] = useState('');
@@ -414,22 +487,10 @@ const SettingsScreen = () => {
                         <TextInput
                             style={themedStyles.input}
                             value={accountEmail}
-                            onChangeText={setAccountEmail}
-                            placeholder="Enter email"
-                            placeholderTextColor={themedStyles.textSecondary}
+                            placeholder="Email"
                             keyboardType="email-address"
-                        />
-                    </View>
-
-                    <View style={themedStyles.inputGroup}>
-                        <Text style={themedStyles.label}>Password</Text>
-                        <TextInput
-                            style={themedStyles.input}
-                            value={accountPassword}
-                            onChangeText={setAccountPassword}
-                            placeholder="Enter password"
-                            placeholderTextColor={themedStyles.textSecondary}
-                            secureTextEntry
+                            editable={false}
+                            selectTextOnFocus={false}
                         />
                     </View>
 
@@ -438,7 +499,7 @@ const SettingsScreen = () => {
                         <Text style={themedStyles.deleteDescription}>
                             Your account will be permanently removed from the application.
                         </Text>
-                        <TouchableOpacity style={themedStyles.deleteButton}>
+                        <TouchableOpacity style={themedStyles.deleteButton} onPress={deleteAccount}>
                             <Text style={themedStyles.deleteButtonText}>Delete Account</Text>
                         </TouchableOpacity>
                     </View>
@@ -452,10 +513,10 @@ const SettingsScreen = () => {
                         <TextInput
                             style={themedStyles.input}
                             value={accountFirstName}
-                            onChangeText={setAccountFirstName}
-                            placeholder="Enter your first name"
-                            placeholderTextColor={themedStyles.textSecondary}
-                            keyboardType="default"
+                            placeholder="First Name"
+                            editable={false}
+                            selectTextOnFocus={false}
+
                         />
                     </View>
                     <View style={themedStyles.inputGroup}>
@@ -464,9 +525,9 @@ const SettingsScreen = () => {
                             style={themedStyles.input}
                             value={accountLastName}
                             onChangeText={setAccountLastName}
-                            placeholder="Enter your last name"
-                            placeholderTextColor={themedStyles.textSecondary}
-                            keyboardType="default"
+                            placeholder="Last Name"
+                            editable={false}
+                            selectTextOnFocus={false}
                         />
                     </View>
                     <View style={themedStyles.inputGroup}>
@@ -474,10 +535,9 @@ const SettingsScreen = () => {
                         <TextInput
                             style={themedStyles.input}
                             value={accountPhoneNumber}
-                            onChangeText={setAccountPhoneNumber}
-                            placeholder="Enter your phone number"
-                            placeholderTextColor={themedStyles.textSecondary}
-                            keyboardType="phone-pad"
+                            placeholder="Phone Number"
+                            editable={false}
+                            selectTextOnFocus={false}
                         />
                     </View>
                 </View>
@@ -654,13 +714,6 @@ const SettingsScreen = () => {
                                 </View>
                                 {renderAccountInfoContent()}
                             </ScrollView>
-
-                            {/* Save Button */}
-                            <View style={themedStyles.saveButtonContainer}>
-                                <TouchableOpacity style={themedStyles.saveButton}>
-                                    <Text style={themedStyles.saveButtonText}>Save</Text>
-                                </TouchableOpacity>
-                            </View>
                         </View>
                     </SafeAreaView>
                 </Modal>
@@ -805,99 +858,95 @@ const SettingsScreen = () => {
         </Modal>
 
         {/* Help & Support Modal */}
-<Modal
-  animationType="slide"
-  transparent={false}
-  visible={showHelpSupportModal}
-  onRequestClose={() => setShowHelpSupportModal(false)}
->
-  <SafeAreaView style={themedStyles.modalSafeArea}>
-    <StatusBar barStyle={"dark-content"} backgroundColor={'#F8F8F8'} />
-    <View style={themedStyles.modalContainer}>
-      {/* Header */}
-      <View style={themedStyles.modalHeader}>
-        <TouchableOpacity
-          onPress={() => setShowHelpSupportModal(false)}
-          style={themedStyles.modalBackButton}
+        <Modal
+          animationType="slide"
+          transparent={false}
+          visible={showHelpSupportModal}
+          onRequestClose={() => setShowHelpSupportModal(false)}
         >
-          <Icon name="chevron-left" size={24} color={themedStyles.textPrimary} />
-        </TouchableOpacity>
-        <Text style={themedStyles.modalHeaderTitle}>Help and Support</Text>
-        <View style={themedStyles.modalHeaderSpacer} />
-      </View>
+          <SafeAreaView style={themedStyles.modalSafeArea}>
+            <StatusBar barStyle={"dark-content"} backgroundColor={'#F8F8F8'} />
+            <View style={themedStyles.modalContainer}>
+              {/* Header */}
+              <View style={themedStyles.modalHeader}>
+                <TouchableOpacity
+                  onPress={() => setShowHelpSupportModal(false)}
+                  style={themedStyles.modalBackButton}
+                >
+                  <Icon name="chevron-left" size={24} color={themedStyles.textPrimary} />
+                </TouchableOpacity>
+                <Text style={themedStyles.modalHeaderTitle}>Help and Support</Text>
+                <View style={themedStyles.modalHeaderSpacer} />
+              </View>
 
-      <ScrollView style={themedStyles.modalScrollView} contentContainerStyle={{ padding: 20 }}>
-        {/* Contact Us Form */}
-        <Text style={[themedStyles.label, { fontSize: 16, marginBottom: 12 }]}>
-          Contact Us
-        </Text>
-        <TextInput
-          style={[themedStyles.input, { marginBottom: 12 }]}
-          placeholder="Name"
-          value={helpName}
-          onChangeText={setHelpName}
-        />
-        <TextInput
-          style={[themedStyles.input, { marginBottom: 12 }]}
-          placeholder="Email"
-          value={helpEmail}
-          onChangeText={setHelpEmail}
-          keyboardType="email-address"
-        />
-        <TextInput
-          style={[themedStyles.input, { marginBottom: 12, height: 100, textAlignVertical: 'top' }]}
-          placeholder="Message"
-          value={helpMessage}
-          onChangeText={setHelpMessage}
-          multiline
-        />
-        <TouchableOpacity style={themedStyles.saveButton}>
-          <Text style={themedStyles.saveButtonText}>Submit</Text>
-        </TouchableOpacity>
-
-        {/* FAQs */}
-        <View style={{ marginTop: 30 }}>
-          <Text style={[themedStyles.label, { fontSize: 16, marginBottom: 12 }]}>
-            FAQs
-          </Text>
-
-          {[
-            { q: "How long does delivery take?", a: "Delivery usually takes 3–5 business days depending on your location." },
-            { q: "Do you offer returns or exchanges?", a: "Yes, you can return or exchange items within 7 days of delivery." }
-          ].map((faq, index) => (
-            <View key={index} style={{ marginBottom: 10 }}>
-              <TouchableOpacity
-                style={themedStyles.settingsItem}
-                onPress={() => setFaqExpanded(faqExpanded === index ? null : index)}
-              >
-                <Text style={themedStyles.settingsItemText}>{faq.q}</Text>
-                <Icon
-                  name={faqExpanded === index ? "chevron-up" : "chevron-down"}
-                  size={20}
-                  color={themedStyles.textSecondary}
+              <ScrollView style={themedStyles.modalScrollView} contentContainerStyle={{ padding: 20 }}>
+                {/* Contact Us Form */}
+                <Text style={[themedStyles.label, { fontSize: 16, marginBottom: 12 }]}>
+                  Contact Us
+                </Text>
+                <TextInput
+                  style={[themedStyles.input, { marginBottom: 12 }]}
+                  placeholder="Name"
+                  value={helpName}
+                  onChangeText={setHelpName}
                 />
-              </TouchableOpacity>
-              {faqExpanded === index && (
-                <View style={{ padding: 12, backgroundColor: "#fff", borderRadius: 8 }}>
-                  <Text style={{ fontFamily: "Montserrat_400Regular", color: themedStyles.textSecondary }}>
-                    {faq.a}
+                <TextInput
+                  style={[themedStyles.input, { marginBottom: 12 }]}
+                  placeholder="Email"
+                  value={helpEmail}
+                  onChangeText={setHelpEmail}
+                  keyboardType="email-address"
+                />
+                <TextInput
+                  style={[themedStyles.input, { marginBottom: 12, height: 100, textAlignVertical: 'top' }]}
+                  placeholder="Message"
+                  value={helpMessage}
+                  onChangeText={setHelpMessage}
+                  multiline
+                />
+                <TouchableOpacity style={themedStyles.saveButton}>
+                  <Text style={themedStyles.saveButtonText}>Submit</Text>
+                </TouchableOpacity>
+
+                {/* FAQs */}
+                <View style={{ marginTop: 30 }}>
+                  <Text style={[themedStyles.label, { fontSize: 16, marginBottom: 12 }]}>
+                    FAQs
                   </Text>
-                </View>
-              )}
-            </View>
-          ))}
-        </View>
-      </ScrollView>
-    </View>
-  </SafeAreaView>
-</Modal>
 
-
-                {/* Bottom Navigation Bar */}
-                <BottomNavigationBar isDarkTheme={false} />
-            </View>
-        </SafeAreaView>
-    );
+                  {[
+                    { q: "How long does delivery take?", a: "Delivery usually takes 3–5 business days depending on your location." },
+                    { q: "Do you offer returns or exchanges?", a: "Yes, you can return or exchange items within 7 days of delivery." }
+                  ].map((faq, index) => (
+                    <View key={index} style={{ marginBottom: 10 }}>
+                      <TouchableOpacity
+                        style={themedStyles.settingsItem}
+                        onPress={() => setFaqExpanded(faqExpanded === index ? null : index)}
+                      >
+                        <Text style={themedStyles.settingsItemText}>{faq.q}</Text>
+                        <Icon
+                          name={faqExpanded === index ? "chevron-up" : "chevron-down"}
+                          size={20}
+                          color={themedStyles.textSecondary}
+                        />
+                      </TouchableOpacity>
+                      {faqExpanded === index && (
+                        <View style={{ padding: 12, backgroundColor: "#fff", borderRadius: 8 }}>
+                          <Text style={{ fontFamily: "Montserrat_400Regular", color: themedStyles.textSecondary }}>
+                            {faq.a}
+                          </Text>
+                        </View>
+                     )}
+                   </View>
+                 ))}
+               </View>
+             </ScrollView>
+           </View>
+         </SafeAreaView>
+       </Modal>
+     </View>
+   </SafeAreaView>
+  );
 };
 
 export default SettingsScreen;

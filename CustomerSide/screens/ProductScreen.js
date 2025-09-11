@@ -151,6 +151,11 @@ export default function ProductScreen() {
     }
   };
 
+  // Handle Customize button press
+  const handleCustomizePress = () => {
+    navigation.navigate("CustomizationScreen", { product });
+  };
+
   if (!leagueSpartanLoaded || !montserratLoaded) {
     return null;
   }
@@ -177,7 +182,7 @@ export default function ProductScreen() {
           <Text style={styles.productPrice}>₱ {product.price}</Text>
 
           {/* Customization link */}
-          <TouchableOpacity style={styles.customizeLink}>
+          <TouchableOpacity style={styles.customizeLink} onPress={handleCustomizePress}>
             <Text style={styles.customizeText}>Customize</Text>
           </TouchableOpacity>
 

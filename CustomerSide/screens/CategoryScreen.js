@@ -22,6 +22,7 @@ const { width } = Dimensions.get("window");
 export default function CategoryScreen() {
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [selectedCategory, setSelectedCategory] = useState(null); // ✅ New state for tracking the selected category
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
 
@@ -84,62 +85,137 @@ export default function CategoryScreen() {
         renderItem={({ item }) => (
           <TouchableOpacity
             style={styles.itemContainer}
-            onPress={() =>
+            activeOpacity={0.8}
+            onPress={() => {
+              setSelectedCategory(item.id); // ✅ Set the selected category ID
               navigation.navigate("ProductListScreen", {
                 categoryId: item.id, // pass doc.id
                 categoryName: item.name, // pass name for title
-              })
-            }
+              });
+            }}
           >
             {item.imageUrl ? (
               <Image source={{ uri: item.imageUrl }} style={styles.itemImage} />
             ) : (
               <View style={[styles.itemImage, styles.placeholder]}>
-                <Text>No Image</Text>
+                <Text style={styles.placeholderText}>No Image</Text>
               </View>
             )}
-            <Text style={styles.itemName}>{item.name}</Text>
+
+            {/* ✅ Conditionally render the dark overlay */}
+            {selectedCategory === item.id && <View style={styles.darkOverlay} />}
+
+            <View style={styles.overlay}>
+              <Text style={styles.itemName}>{item.name}</Text>
+            </View>
           </TouchableOpacity>
         )}
         numColumns={2}
         contentContainerStyle={styles.list}
+        showsVerticalScrollIndicator={false}
       />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#fff" },
+  container: {
+    flex: 1,
+    backgroundColor: "#fff",
+  },
   header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 20,
-    paddingBottom: 10,
-    backgroundColor: "#f9f9f9",
+    paddingBottom: 15,
+    backgroundColor: "#fff",
+    borderBottomWidth: 1,
+    borderBottomColor: "#f0f0f0",
   },
-  backButton: { padding: 5 },
-  headerTitle: { fontSize: 20, fontWeight: "700", color: "#000" },
-  list: { padding: 10 },
+  backButton: {
+    padding: 5,
+  },
+  headerTitle: {
+    fontSize: 22,
+    fontWeight: "700",
+    color: "#000",
+  },
+  list: {
+    padding: 15,
+    paddingBottom: 30,
+  },
   itemContainer: {
     flex: 1,
-    margin: 10,
-    backgroundColor: "#f8f8f8",
-    borderRadius: 10,
-    alignItems: "center",
-    padding: 15,
+    marginHorizontal: 8,
+    marginVertical: 10,
+    borderRadius: 20,
+    overflow: "hidden",
+    elevation: 3,
+    shadowColor: "#000",
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    backgroundColor: "#fff",
   },
   itemImage: {
-    width: width / 2 - 60,
-    height: width / 2 - 60,
-    borderRadius: 10,
-    marginBottom: 10,
+    width: "100%",
+    height: 200,
+    resizeMode: "cover",
   },
   placeholder: {
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "#ddd",
+    backgroundColor: "#f5f5f5",
   },
-  itemName: { fontSize: 16, fontWeight: "600", textAlign: "center" },
-  center: { flex: 1, justifyContent: "center", alignItems: "center" },
+  placeholderText: {
+    fontSize: 14,
+    color: "#999",
+    fontWeight: "500",
+  },
+  overlay: {
+    position: "absolute",
+    bottom: 30,
+    left: "50%",
+    transform: [{ translateX: -60 }],
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    backgroundColor: "rgba(255, 255, 255, 0.9)",
+    justifyContent: "center",
+    alignItems: "center",
+    shadowColor: "#000",
+    shadowOffset: {
+      width: 0,
+      height: 4,
+    },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 5,
+  },
+  itemName: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#000",
+    textAlign: "center",
+    letterSpacing: 0.3,
+    paddingHorizontal: 8,
+  },
+  darkOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "rgba(0, 0, 0, 0.4)", // Semi-transparent black
+    borderRadius: 20,
+  },
+  center: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+  },
 });

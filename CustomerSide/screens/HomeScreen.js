@@ -18,7 +18,7 @@ import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import Toast from "react-native-toast-message";
 
 // Firebase
-import {    
+import {
   collection,
   getDocs,
   doc,
@@ -45,28 +45,23 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 const { width } = Dimensions.get("window");
 
-// ★ NEW: local placeholder (adjust path if needed)
+// Local placeholder image
 const PLACEHOLDER = require("../assets/placeholder.png");
 
-// ★ NEW: helper that guarantees a valid Image source or returns null
+// Helper for safe images
 const safeImageSource = (src) => {
-  // Allow already-required local images
   if (typeof src === "number") return src;
-  // Allow object with string uri
   if (src && typeof src === "object" && typeof src.uri === "string" && src.uri.trim() !== "") {
     return src;
   }
-  // Allow raw string URL
   if (typeof src === "string" && src.trim() !== "") {
     return { uri: src.trim() };
   }
-  // Anything else (boolean, null, undefined, empty) → invalid
   return null;
 };
 
-// ✅ The category names now perfectly match the images you provided.
+// Categories
 const CATEGORIES = [
-  "All",
   "Grid Mirrors",
   "Capsule Mirrors",
   "Round Mirrors",
@@ -74,7 +69,7 @@ const CATEGORIES = [
   "Arch Mirrors",
 ];
 
-// ⭐️ CategoriesDropdown Component
+// Dropdown component
 const CategoriesDropdown = ({ isVisible, onClose, onSelectCategory }) => {
   if (!isVisible) return null;
 
@@ -108,13 +103,11 @@ export default function HomeScreen() {
   const [banners, setBanners] = useState([]);
   const [tempClicked, setTempClicked] = useState({});
   const [isDropdownVisible, setDropdownVisible] = useState(false);
-  const [selectedCategory, setSelectedCategory] = useState("All");
+  const [selectedCategory, setSelectedCategory] = useState("Most Popular");
   const [isLoading, setIsLoading] = useState(true);
 
-  // Load fonts
-  const [leagueSpartanLoaded] = useLeagueSpartan({
-    LeagueSpartan_700Bold,
-  });
+  // Fonts
+  const [leagueSpartanLoaded] = useLeagueSpartan({ LeagueSpartan_700Bold });
   const [montserratLoaded] = useMontserrat({
     Montserrat_400Regular,
     Montserrat_600SemiBold,
@@ -137,17 +130,18 @@ export default function HomeScreen() {
     fetchData();
   }, []);
 
-  // Fetch products by category
+  // Fetch products
   useEffect(() => {
     const fetchProducts = async () => {
       setIsLoading(true);
       try {
         const productsRef = collection(db, "products");
         let q = productsRef;
-        if (selectedCategory && selectedCategory !== "All") {
-          // This uses the "category" field on each product document
+
+        if (selectedCategory && selectedCategory !== "Most Popular") {
           q = query(productsRef, where("category", "==", selectedCategory));
         }
+
         const productSnapshot = await getDocs(q);
         const productList = productSnapshot.docs.map((d) => ({
           id: d.id,
@@ -163,7 +157,7 @@ export default function HomeScreen() {
     fetchProducts();
   }, [selectedCategory]);
 
-  // Add to wishlist - UPDATED TO NEW STRUCTURE
+  // Add to wishlist
   const addToWishlist = async (product) => {
     const user = auth.currentUser;
     if (!user) {
@@ -176,7 +170,6 @@ export default function HomeScreen() {
       return;
     }
 
-    // ✅ NEW STRUCTURE: users/{userId}/wishlist/{productId}
     const ref = doc(db, "users", user.uid, "wishlist", product.id);
 
     try {
@@ -220,7 +213,7 @@ export default function HomeScreen() {
     }
   };
 
-  // Add to cart - UPDATED TO NEW STRUCTURE
+  // Add to cart
   const addToCart = async (product, qty = 1) => {
     try {
       const user = auth.currentUser;
@@ -234,8 +227,7 @@ export default function HomeScreen() {
         return;
       }
 
-      // ✅ NEW STRUCTURE: users/{userId}/cart/{productId}
-      const itemRef = doc(db, "users", user.uid, "cart", product.id);
+      const itemRef = doc(db, "carts", user.uid, "items", product.id);
       const snap = await getDoc(itemRef);
 
       if (snap.exists()) {
@@ -251,12 +243,12 @@ export default function HomeScreen() {
         });
       } else {
         await setDoc(itemRef, {
-          productId: product.id,
-          title: product.name || "",
+          name: product.name || "",
           price: product.price || 0,
           imageUrl: product.imageUrl || "",
+          description: product.description || "",
           quantity: qty,
-          addedAt: serverTimestamp(),
+          createdAt: serverTimestamp(),
         });
         Toast.show({
           type: "success",
@@ -270,18 +262,16 @@ export default function HomeScreen() {
       Toast.show({
         type: "error",
         text1: "Cart Error",
-        text2: "Failed to update cart. Try again later.",
+        text2: "Something went wrong while updating cart.",
         position: "top",
       });
     }
   };
 
-  // if fonts aren't ready show loader (avoid white blank)
+  // Fonts not loaded
   if (!leagueSpartanLoaded || !montserratLoaded) {
     return (
-      <View
-        style={{ flex: 1, justifyContent: "center", alignItems: "center" }}
-      >
+      <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
         <ActivityIndicator size="large" color="#A68B69" />
       </View>
     );
@@ -290,185 +280,164 @@ export default function HomeScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={{ flex: 1 }}>
-      <ScrollView >
-        {/* HEADER */}
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>Mirrora Philippines</Text>
-          <TouchableOpacity
-            onPress={() => navigation.navigate("MessageScreen")}
-          >
-            <Icon name="chat-processing" size={24} color="#A68B69" />
-          </TouchableOpacity>
-        </View>
-        <View style={styles.searchContainer}>
-          <View style={styles.searchInputWrapper}>
-            <Icon
-              name="magnify"
-              size={20}
-              color="#777"
-              style={styles.searchIcon}
-            />
-            <TextInput
-              style={styles.searchInput}
-              placeholder="Search here..."
-              placeholderTextColor="#777"
-            />
+        <ScrollView>
+          {/* HEADER */}
+          <View style={styles.header}>
+            <Text style={styles.headerTitle}>Mirrora Philippines</Text>
           </View>
-          <TouchableOpacity style={styles.filterButton}>
-            <Icon name="tune" size={24} color="#000" />
-          </TouchableOpacity>
-        </View>
-
-        {/* BANNERS */}
-        <FlatList
-          data={banners}
-          horizontal
-          pagingEnabled
-          showsHorizontalScrollIndicator={false}
-          keyExtractor={(item) => item.id}
-          onScroll={(event) => {
-            const index = Math.round(
-              event.nativeEvent.contentOffset.x /
-                event.nativeEvent.layoutMeasurement.width
-            );
-            setActiveBanner(index);
-          }}
-          style={styles.bannerList}
-          renderItem={({ item }) => {
-            // ★ CHANGED: ensure valid source, else use placeholder
-            const bannerSrc = safeImageSource(item?.imageUrl) || PLACEHOLDER;
-            return (
-              <ImageBackground
-                source={bannerSrc} // ★ CHANGED
-                style={styles.banner}
-                imageStyle={styles.bannerImageStyle}
-                resizeMode="cover"
-              >
-                <View style={styles.bannerContent}>
-                  <Text style={styles.bannerText}>Design Your Perfect</Text>
-                  <Text style={[styles.bannerText, { color: "#fff" }]}>
-                    Mirror Today
-                  </Text>
-                  <Text style={[styles.bannerSubtext, { color: "#fff" }]}>
-                    Crafted Just for You!
-                  </Text>
-                  <TouchableOpacity style={styles.customizeButton}>
-                    <Text style={styles.customizeButtonText}>
-                      Customize Now
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              </ImageBackground>
-            );
-          }}
-        />
-        <View style={styles.bannerDotsContainer}>
-          {banners.map((_, index) => (
-            <View
-              key={index}
-              style={[styles.dot, activeBanner === index && styles.activeDot]}
-            />
-          ))}
-        </View>
-
-        {/* PRODUCTS */}
-        <View style={styles.sectionHeader}>
-          <TouchableOpacity
-            style={styles.categoryDropdownButton}
-            onPress={() => setDropdownVisible(!isDropdownVisible)}
-          >
-            <Text style={styles.sectionTitle}>{selectedCategory}</Text>
-            <Icon
-              name={isDropdownVisible ? "chevron-up" : "chevron-down"}
-              size={20}
-              color="#000"
-              style={{ marginLeft: 5 }}
-            />
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={() =>
-              navigation.navigate("CategoryScreen", {
-                category: "Most Popular",
-              })
-            }
-          >
-            <Text style={styles.seeAllText}>See All</Text>
-          </TouchableOpacity>
-        </View>
-
-        {isLoading ? (
-          <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color="#A68B69" />
-            <Text style={styles.loadingText}>Loading products...</Text>
+          <View style={styles.searchContainer}>
+            <View style={styles.searchInputWrapper}>
+              <Icon
+                name="magnify"
+                size={20}
+                color="#777"
+                style={styles.searchIcon}
+              />
+              <TextInput
+                style={styles.searchInput}
+                placeholder="Search here..."
+                placeholderTextColor="#777"
+              />
+            </View>
+            <TouchableOpacity
+              style={styles.filterButton}
+              onPress={() => navigation.navigate("MessageScreen")}
+            >
+              <Icon name="chat-processing" size={30} color="#A68B69" />
+            </TouchableOpacity>
           </View>
-        ) : (
+
+          {/* BANNERS */}
           <FlatList
-            data={products}
+            data={banners}
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
             keyExtractor={(item) => item.id}
-            numColumns={2}
-            columnWrapperStyle={styles.productRow}
+            onScroll={(event) => {
+              const index = Math.round(
+                event.nativeEvent.contentOffset.x /
+                  event.nativeEvent.layoutMeasurement.width
+              );
+              setActiveBanner(index);
+            }}
+            style={styles.bannerList}
             renderItem={({ item }) => {
-              const isTempClicked = tempClicked[item.id];
-              // ★ CHANGED: ensure valid source, else placeholder
-              const productSrc = safeImageSource(item?.imageUrl) || PLACEHOLDER;
-
+              const bannerSrc = safeImageSource(item?.imageUrl) || PLACEHOLDER;
               return (
-                <TouchableOpacity
-                  style={styles.productCard}
-                  onPress={() =>
-                    navigation.navigate("ProductScreen", {
-                      product: item,
-                      addToCart: addToCart,
-                      addToWishlist: addToWishlist,
-                    })
-                  }
+                <ImageBackground
+                  source={bannerSrc}
+                  style={styles.banner}
+                  imageStyle={styles.bannerImageStyle}
+                  resizeMode="cover"
                 >
-                  <View style={styles.productImageContainer}>
-                    {/* ★ CHANGED: safe image */}
-                    <Image
-                      source={productSrc}
-                      style={styles.productImage}
-                      resizeMode="cover"
-                    />
-                    <TouchableOpacity
-                      style={styles.heartIcon}
-                      onPress={() => addToWishlist(item)}
-                    >
-                      <Icon
-                        name={isTempClicked ? "heart" : "heart-outline"}
-                        size={20}
-                        color={isTempClicked ? "red" : "#fff"}
-                      />
+                  <View style={styles.bannerContent}>
+                    <Text style={styles.bannerText}>Design Your Perfect</Text>
+                    <Text style={[styles.bannerText, { color: "#fff" }]}>
+                      Mirror Today
+                    </Text>
+                    <Text style={[styles.bannerSubtext, { color: "#fff" }]}>
+                      Crafted Just for You!
+                    </Text>
+                    <TouchableOpacity style={styles.customizeButton}>
+                      <Text style={styles.customizeButtonText}>
+                        Customize Now
+                      </Text>
                     </TouchableOpacity>
                   </View>
-                  <View style={styles.productInfo}>
-                    <Text style={styles.productName}>{item.name}</Text>
-                    <View style={styles.priceAndButton}>
-                      <Text style={styles.productPrice}>₱ {item.price}</Text>
-                      <TouchableOpacity
-                        style={styles.addToCartButton}
-                        onPress={() => addToCart(item)}
-                      >
-                        <Icon name="plus" size={16} color="#fff" />
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                </TouchableOpacity>
+                </ImageBackground>
               );
             }}
-            scrollEnabled={false}
           />
-        )}
-      </ScrollView>
+          <View style={styles.bannerDotsContainer}>
+            {banners.map((_, index) => (
+              <View
+                key={index}
+                style={[
+                  styles.dot,
+                  activeBanner === index && styles.activeDot,
+                ]}
+              />
+            ))}
+          </View>
 
-      {/* Dropdown */}
-      <CategoriesDropdown
-        isVisible={isDropdownVisible}
-        onClose={() => setDropdownVisible(false)}
-        onSelectCategory={setSelectedCategory}
-      />
+          {/* PRODUCTS */}
+          <View style={styles.sectionHeader}>
+            <View style={styles.categoryDropdownButton}>
+              <Text style={styles.sectionTitle}>Most Popular</Text>
+            </View>
+          </View>
+
+          {isLoading ? (
+            <View style={styles.loadingContainer}>
+              <ActivityIndicator size="large" color="#A68B69" />
+              <Text style={styles.loadingText}>Loading products...</Text>
+            </View>
+          ) : (
+            <FlatList
+              data={products}
+              keyExtractor={(item) => item.id}
+              numColumns={2}
+              columnWrapperStyle={styles.productRow}
+              renderItem={({ item }) => {
+                const isTempClicked = tempClicked[item.id];
+                const productSrc = safeImageSource(item?.imageUrl) || PLACEHOLDER;
+
+                return (
+                  <TouchableOpacity
+                    style={styles.productCard}
+                    onPress={() =>
+                      navigation.navigate("ProductScreen", {
+                        product: item,
+                        addToCart: addToCart,
+                        addToWishlist: addToWishlist,
+                      })
+                    }
+                  >
+                    <View style={styles.productImageContainer}>
+                      <Image
+                        source={productSrc}
+                        style={styles.productImage}
+                        resizeMode="cover"
+                      />
+                      <TouchableOpacity
+                        style={styles.heartIcon}
+                        onPress={() => addToWishlist(item)}
+                      >
+                        <Icon
+                          name={isTempClicked ? "heart" : "heart-outline"}
+                          size={20}
+                          color={isTempClicked ? "red" : "#fff"}
+                        />
+                      </TouchableOpacity>
+                    </View>
+                    <View style={styles.productInfo}>
+                      <Text style={styles.productName}>{item.name}</Text>
+                      <View style={styles.priceAndButton}>
+                        <Text style={styles.productPrice}>₱ {item.price}</Text>
+                        <TouchableOpacity
+                          style={styles.addToCartButton}
+                          onPress={() => addToCart(item)}
+                        >
+                          <Icon name="plus" size={16} color="#fff" />
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  </TouchableOpacity>
+                );
+              }}
+              scrollEnabled={false}
+            />
+          )}
+        </ScrollView>
+
+        {/* Dropdown */}
+        <CategoriesDropdown
+          isVisible={isDropdownVisible}
+          onClose={() => setDropdownVisible(false)}
+          onSelectCategory={setSelectedCategory}
+        />
       </View>
-      {/* Bottom Nav */}
     </SafeAreaView>
   );
 }
@@ -480,7 +449,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     paddingHorizontal: 20,
-    paddingTop: 50,
+    paddingTop: 30,
   },
   headerTitle: {
     fontFamily: "LeagueSpartan_700Bold",
@@ -520,8 +489,17 @@ const styles = StyleSheet.create({
     elevation: 5,
   },
   bannerContent: { width: "60%", padding: 10 },
-  bannerText: { fontFamily: "LeagueSpartan_700Bold", fontSize: 18, color: "#000" },
-  bannerSubtext: { fontFamily: "Montserrat_400Regular", fontSize: 12, marginTop: 5, color: "#000" },
+  bannerText: {
+    fontFamily: "LeagueSpartan_700Bold",
+    fontSize: 18,
+    color: "#000",
+  },
+  bannerSubtext: {
+    fontFamily: "Montserrat_400Regular",
+    fontSize: 12,
+    marginTop: 5,
+    color: "#000",
+  },
   customizeButton: {
     backgroundColor: "rgba(255, 255, 255, 0.7)",
     paddingVertical: 8,
@@ -535,8 +513,18 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: "#A68B69",
   },
-  bannerDotsContainer: { flexDirection: "row", justifyContent: "center", marginTop: 10 },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: "#D9D9D9", marginHorizontal: 4 },
+  bannerDotsContainer: {
+    flexDirection: "row",
+    justifyContent: "center",
+    marginTop: 10,
+  },
+  dot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: "#D9D9D9",
+    marginHorizontal: 4,
+  },
   activeDot: { backgroundColor: "#A68B69" },
   sectionHeader: {
     flexDirection: "row",
@@ -547,9 +535,17 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   categoryDropdownButton: { flexDirection: "row", alignItems: "center" },
-  sectionTitle: { fontFamily: "LeagueSpartan_700Bold", fontSize: 20, color: "#000" },
+  sectionTitle: {
+    fontFamily: "LeagueSpartan_700Bold",
+    fontSize: 20,
+    color: "#000",
+  },
   seeAllText: { fontFamily: "Montserrat_400Regular", color: "#A68B69" },
-  productRow: { justifyContent: "space-between", paddingHorizontal: 15, marginBottom: 10 },
+  productRow: {
+    justifyContent: "space-between",
+    paddingHorizontal: 15,
+    marginBottom: 10,
+  },
   productCard: {
     width: "47%",
     backgroundColor: "#F9F9F9",
@@ -580,9 +576,20 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginTop: 10,
   },
-  productPrice: { fontFamily: "Montserrat_600SemiBold", fontSize: 14, color: "#A68B69" },
+  productPrice: {
+    fontFamily: "Montserrat_600SemiBold",
+    fontSize: 14,
+    color: "#A68B69",
+  },
   addToCartButton: { backgroundColor: "#A68B69", padding: 8, borderRadius: 20 },
-  dropdownOverlay: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 10 },
+  dropdownOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 10,
+  },
   dropdownContainer: {
     position: "absolute",
     top: 250,
@@ -598,7 +605,21 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
   },
   dropdownItem: { padding: 10 },
-  dropdownText: { fontFamily: "Montserrat_400Regular", fontSize: 16 },
-  loadingContainer: { flex: 1, justifyContent: "center", alignItems: "center", height: 300 },
-  loadingText: { marginTop: 10, fontFamily: "Montserrat_400Regular", color: "#A68B69" },
+   dropdownText: {
+    fontFamily: "Montserrat_400Regular",
+    fontSize: 14,
+    color: "#000",
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    marginTop: 30,
+  },
+  loadingText: {
+    fontFamily: "Montserrat_400Regular",
+    fontSize: 14,
+    color: "#777",
+    marginTop: 10,
+  },
 });

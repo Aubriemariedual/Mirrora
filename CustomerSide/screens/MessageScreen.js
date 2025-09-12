@@ -7,10 +7,9 @@ import { useFonts as useLeagueSpartan, LeagueSpartan_700Bold } from "@expo-googl
 import { useFonts as useMontserrat, Montserrat_400Regular, Montserrat_600SemiBold } from "@expo-google-fonts/montserrat";
 
 import ChatbotScreen from './ChatbotScreen'; 
-import ChatScreen from './ChatScreen'; // Import the new ChatScreen component
 
 // Firebase imports
-import { db, auth } from '../firebaseConfig'; // Your Firebase config file
+import { db, auth } from '../Backend/firebaseConfig'; // Your Firebase config file
 import { collection, query, where, onSnapshot, orderBy } from 'firebase/firestore';
 
 export default function MessageScreen() {

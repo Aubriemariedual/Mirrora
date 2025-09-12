@@ -1,44 +1,83 @@
-import React, { useState } from 'react';
+// src/screens/MessageScreen.js
+import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image, FlatList } from 'react-native';
 import { useNavigation } from "@react-navigation/native";
 import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import { useFonts as useLeagueSpartan, LeagueSpartan_700Bold } from "@expo-google-fonts/league-spartan";
 import { useFonts as useMontserrat, Montserrat_400Regular, Montserrat_600SemiBold } from "@expo-google-fonts/montserrat";
 
-import ChatbotScreen from './ChatbotScreen'; // Import the new ChatbotScreen component
+import ChatbotScreen from './ChatbotScreen'; 
+import ChatScreen from './ChatScreen'; // Import the new ChatScreen component
+
+// Firebase imports
+import { db, auth } from '../firebaseConfig'; // Your Firebase config file
+import { collection, query, where, onSnapshot, orderBy } from 'firebase/firestore';
 
 export default function MessageScreen() {
     const navigation = useNavigation();
-    const [selectedTab, setSelectedTab] = useState('Chatbot');
-    const [showChatbotScreen, setShowChatbotScreen] = useState(false);
+    const [selectedTab, setSelectedTab] = useState('Seller'); // Default to 'Seller' tab
+    const [showChatScreen, setShowChatScreen] = useState(false);
+    const [conversations, setConversations] = useState([]);
+    const [selectedSeller, setSelectedSeller] = useState(null);
+    const [isLoading, setIsLoading] = useState(true);
 
     const [leagueSpartanLoaded] = useLeagueSpartan({ LeagueSpartan_700Bold });
     const [montserratLoaded] = useMontserrat({ Montserrat_400Regular, Montserrat_600SemiBold });
-  
+
+    // 1. Fetch conversations for the current user
+    useEffect(() => {
+      // **IMPORTANT: Replace with your actual customer user ID from Firebase Auth**
+      const customerId = auth.currentUser ? auth.currentUser.uid : 'kgeagFa4CdfaozCqEmyfh8kp9If2'; 
+
+      const q = query(
+        collection(db, 'chats'),
+        where('userId', '==', customerId),
+        orderBy('lastMessageTimestamp', 'desc') // Order by most recent message
+      );
+
+      const unsubscribe = onSnapshot(q, (querySnapshot) => {
+        const chats = querySnapshot.docs.map(doc => ({
+          id: doc.id,
+          ...doc.data()
+        }));
+        setConversations(chats);
+        setIsLoading(false);
+      }, (error) => {
+        console.error("Error fetching chats: ", error);
+        setIsLoading(false);
+      });
+
+      return () => unsubscribe();
+    }, []);
+
+    // Helper to format timestamp
+    const formatTime = (timestamp) => {
+      if (!timestamp) return '';
+      const date = timestamp.toDate(); // Convert Firestore Timestamp to JS Date object
+      const now = new Date();
+      const diffHours = (now.getTime() - date.getTime()) / (1000 * 60 * 60);
+
+      if (diffHours < 24) {
+        return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      } else if (diffHours < 48) {
+        return 'Yesterday';
+      } else {
+        return date.toLocaleDateString();
+      }
+    };
+    
+    // Pass the seller information to the ChatScreen
+    const handleChatPress = (sellerId) => {
+      setSelectedSeller({ id: sellerId }); // Pass the seller's ID
+      setShowChatScreen(true);
+    };
+
     if (!leagueSpartanLoaded || !montserratLoaded) {
       return null;
     }
 
-    const messages = [
-        { id: '1', sender: 'chatbot', text: 'Hi! Welcome to Mirrora. How can I help you today?', username: 'CHATBOTX00719ZV', avatar: require('../assets/chatbot-avatar.png') },
-    ];
-
-    const renderMessage = ({ item }) => {
-        return (
-            <TouchableOpacity onPress={() => setShowChatbotScreen(true)} style={styles.messageCard}>
-                <View style={styles.messageRow}>
-                    <Image source={item.avatar} style={styles.messageAvatar} />
-                    <View style={styles.messageTextContainer}>
-                        <Text style={styles.messageUsername}>{item.username}</Text>
-                        <Text style={styles.messageText}>{item.text}</Text>
-                    </View>
-                </View>
-            </TouchableOpacity>
-        );
-    };
-
-    if (showChatbotScreen) {
-        return <ChatbotScreen navigation={navigation} onGoBack={() => setShowChatbotScreen(false)} />;
+    if (showChatScreen) {
+      return <ChatScreen seller={selectedSeller} onGoBack={() => setShowChatScreen(false)} />;
     }
 
     return (
@@ -66,15 +105,34 @@ export default function MessageScreen() {
                     </TouchableOpacity>
                 </View>
                 {selectedTab === 'Chatbot' ? (
-                    <FlatList
-                        data={messages}
-                        keyExtractor={(item) => item.id}
-                        renderItem={renderMessage}
-                        contentContainerStyle={{ padding: 20 }}
-                    />
+                    <ChatbotScreen />
                 ) : (
-                    <View style={styles.noChatContainer}>
-                        <Text style={styles.noChatText}>No seller conversations yet.</Text>
+                    <View style={styles.chatListContainer}>
+                      {isLoading ? (
+                        <Text style={styles.loadingText}>Loading conversations...</Text>
+                      ) : conversations.length > 0 ? (
+                        <FlatList
+                          data={conversations}
+                          keyExtractor={(item) => item.id}
+                          renderItem={({ item }) => (
+                              <TouchableOpacity onPress={() => handleChatPress(item.sellerId)} style={styles.messageCard}>
+                                <View style={styles.messageRow}>
+                                  <Image source={{ uri: 'https://randomuser.me/api/portraits/men/2.jpg' }} style={styles.messageAvatar} />
+                                  <View style={styles.messageTextContainer}>
+                                    <Text style={styles.messageUsername}>Seller</Text> {/* Placeholder: Use the actual seller name */}
+                                    <Text style={styles.messageText} numberOfLines={1}>{item.lastMessage}</Text>
+                                  </View>
+                                  <Text style={styles.messageTime}>{formatTime(item.lastMessageTimestamp)}</Text>
+                                </View>
+                              </TouchableOpacity>
+                          )}
+                          contentContainerStyle={{ padding: 20 }}
+                        />
+                      ) : (
+                        <View style={styles.noChatContainer}>
+                            <Text style={styles.noChatText}>No seller conversations yet.</Text>
+                        </View>
+                      )}
                     </View>
                 )}
             </View>
@@ -83,101 +141,15 @@ export default function MessageScreen() {
 }
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: '#A68B69',
+    // ... (Your existing styles) ...
+    messageTime: {
+      fontSize: 12,
+      color: '#888',
+      alignSelf: 'flex-start'
     },
-    header: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingHorizontal: 20,
-        paddingTop: 50,
-        paddingBottom: 15,
-    },
-    backButton: {
-        padding: 5,
-    },
-    title: {
-        fontFamily: 'LeagueSpartan_700Bold',
-        fontSize: 20,
-        color: '#fff',
-    },
-    mainContent: {
-        flex: 1,
-        backgroundColor: '#fff',
-        borderTopLeftRadius: 20,
-        borderTopRightRadius: 20,
-        marginTop: 10,
-    },
-    tabContainer: {
-        flexDirection: 'row',
-        justifyContent: 'space-around',
-        marginTop: 15,
-    },
-    tab: {
-        alignItems: 'center',
-        flex: 1,
-    },
-    tabText: {
-        fontFamily: 'Montserrat_400Regular',
-        fontSize: 16,
-        color: '#888',
-    },
-    activeTabText: {
-        fontFamily: 'Montserrat_600SemiBold',
-        color: '#000',
-    },
-    tabIndicator: {
-        marginTop: 4,
-        height: 2,
-        backgroundColor: '#A68B69',
-        width: '60%',
-        borderRadius: 2,
-    },
-    messageCard: {
-        backgroundColor: '#fff',
-        borderRadius: 10,
-        padding: 15,
-        marginBottom: 15,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.1,
-        shadowRadius: 3,
-        elevation: 2,
-    },
-    messageRow: {
-        flexDirection: 'row',
-        alignItems: 'flex-start',
-    },
-    messageAvatar: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
-        marginRight: 10,
-    },
-    messageTextContainer: {
-        flex: 1,
-    },
-    messageUsername: {
-        fontFamily: 'Montserrat_600SemiBold',
-        fontSize: 12,
-        marginBottom: 4,
-        color: '#000',
-    },
-    messageText: {
-        fontFamily: 'Montserrat_400Regular',
-        fontSize: 14,
-        color: '#444',
-    },
-    noChatContainer: {
-        flex: 1,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    noChatText: {
-        fontFamily: 'Montserrat_400Regular',
-        fontSize: 16,
-        color: 'gray',
-    },
+    loadingText: {
+      textAlign: 'center',
+      marginTop: 20,
+      color: 'gray'
+    }
 });

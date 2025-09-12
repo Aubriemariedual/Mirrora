@@ -12,10 +12,11 @@ const firebaseConfig = {
     appId: "1:337653362560:web:5613e8a5dd70ce33029b65",
 };
 
-
 const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
-
 
 export const auth = getAuth(app);
 export const db = getFirestore(app);
 
+// For debugging
+import { setLogLevel } from "firebase/firestore";
+setLogLevel('debug');

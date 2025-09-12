@@ -1,82 +1,134 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Search,
   MessageSquare,
   Send,
-  User,
   Archive,
   Star,
   Trash2,
   MoreVertical,
 } from 'lucide-react';
 
-// Mock data for messages and user profiles
-const users = [
-  {
-    id: 'u1',
-    name: 'Jane Doe',
-    avatar: 'https://randomuser.me/api/portraits/women/1.jpg',
-    lastMessage: 'Hi! I have a question about my order.',
-    time: '2 hours ago',
-    unread: true,
-  },
-  {
-    id: 'u2',
-    name: 'John Smith',
-    avatar: 'https://randomuser.me/api/portraits/men/2.jpg',
-    lastMessage: 'Is the large mirror available?',
-    time: 'Yesterday',
-    unread: false,
-  },
-  {
-    id: 'u3',
-    name: 'Emily Chen',
-    avatar: 'https://randomuser.me/api/portraits/women/3.jpg',
-    lastMessage: 'Thank you for your help!',
-    time: '2 days ago',
-    unread: false,
-  },
-  {
-    id: 'u4',
-    name: 'Michael Brown',
-    avatar: 'https://randomuser.me/api/portraits/men/4.jpg',
-    lastMessage: 'Regarding the custom mirror...',
-    time: '3 days ago',
-    unread: false,
-  },
-];
+// Import Firebase dependencies
+import { db } from "../firebaseConfig";
+import { collection, query, where, onSnapshot, orderBy, addDoc, doc, getDoc } from "firebase/firestore";
 
-// Mock conversation messages
-const conversations = {
-  'u1': [
-    { sender: 'user', text: 'Hi, I have a question about my order #12345.', time: '2 hours ago' },
-    { sender: 'admin', text: 'Hello Jane, I can help you with that. What is your question?', time: '2 hours ago' },
-    { sender: 'user', text: 'I wanted to know if the shipping date is accurate.', time: '2 hours ago' },
-  ],
-  'u2': [
-    { sender: 'user', text: 'Hi, is the large circular mirror available?', time: 'Yesterday' },
-    { sender: 'admin', text: 'Hello John, yes it is. I have reserved one for you.', time: 'Yesterday' },
-  ],
+// Helper function to create the chat ID
+const getChatId = (currentUserId, otherUserId) => {
+  const sortedIds = [currentUserId, otherUserId].sort();
+  return `${sortedIds[0]}_${sortedIds[1]}`;
 };
 
+// **IMPORTANT: Replace with your actual admin/seller user ID**
+const SELLER_ID = 'WW2RyUUWnYgXJL52UboNEG4aqQ33'; 
+
 export default function Messages() {
-  const [selectedUser, setSelectedUser] = useState(users[0]);
+  const [conversations, setConversations] = useState([]);
+  const [selectedUser, setSelectedUser] = useState(null);
+  const [messages, setMessages] = useState([]);
   const [message, setMessage] = useState('');
 
-  const handleSendMessage = () => {
-    if (message.trim()) {
-      console.log(`Sending message to ${selectedUser.name}: ${message}`);
-      // In a real app, you'd send this to your backend
+  // 1. Fetch all conversations for the seller
+  useEffect(() => {
+    // We get all chat documents where the sellerId is the current user's ID
+    const q = query(
+      collection(db, 'chats'),
+      where('sellerId', '==', SELLER_ID)
+    );
+
+    const unsubscribe = onSnapshot(q, async (querySnapshot) => {
+      const chatDocs = querySnapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      }));
+
+      // For each chat, we need to get the user's profile to display their name and avatar
+      const conversationsWithUsers = await Promise.all(
+        chatDocs.map(async (chat) => {
+          const userId = chat.userId;
+          // IMPORTANT: This assumes you have a 'users' collection to store user profiles
+          const userDoc = await getDoc(doc(db, 'users', userId)); 
+          const userData = userDoc.exists() 
+            ? userDoc.data() 
+            : { name: 'Unknown User', avatar: 'https://placehold.co/40x40/E7E5E4/FFFFFF?text=?' };
+          return {
+            ...chat,
+            userData: {
+              ...userData,
+              id: userId, // Ensure the user ID is part of the object
+            },
+          };
+        })
+      );
+      
+      setConversations(conversationsWithUsers);
+      
+      // Select the first conversation by default if none is selected
+      if (!selectedUser && conversationsWithUsers.length > 0) {
+        setSelectedUser(conversationsWithUsers[0].userData);
+      }
+    });
+
+    return () => unsubscribe();
+  }, [selectedUser]);
+
+  // 2. Listen for messages in the selected conversation
+  useEffect(() => {
+    if (!selectedUser) return;
+
+    const chatId = getChatId(SELLER_ID, selectedUser.id);
+    const q = query(
+      collection(db, 'chats', chatId, 'messages'),
+      orderBy('timestamp')
+    );
+
+    const unsubscribe = onSnapshot(q, (querySnapshot) => {
+      const msgs = querySnapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data(),
+        // Convert Firebase Timestamp to a readable date
+        timestamp: doc.data().timestamp?.toDate()
+      }));
+      setMessages(msgs);
+    });
+
+    return () => unsubscribe();
+  }, [selectedUser]);
+
+  // 3. Send a new message to the chat
+  const handleSendMessage = async () => {
+    if (message.trim() && selectedUser) {
+      const chatId = getChatId(SELLER_ID, selectedUser.id);
+      const messagesRef = collection(db, 'chats', chatId, 'messages');
+
+      await addDoc(messagesRef, {
+        senderId: SELLER_ID,
+        text: message.trim(),
+        timestamp: new Date(), // Using a new Date object will be converted to a Firestore Timestamp
+      });
+
       setMessage('');
     }
   };
 
-  const currentConversation = conversations[selectedUser.id] || [];
+  // Helper function to format timestamp
+  const formatTime = (date) => {
+    if (!date) return '';
+    const now = new Date();
+    const diffHours = (now.getTime() - date.getTime()) / (1000 * 60 * 60);
+
+    if (diffHours < 24) {
+      return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    } else if (diffHours < 48) {
+      return 'Yesterday';
+    } else {
+      return date.toLocaleDateString();
+    }
+  };
 
   return (
     <div className="flex flex-col h-full bg-gray-50 font-sans">
       <div className="flex flex-1 overflow-hidden rounded-xl shadow-lg m-6 bg-white">
-        
         {/* Left Sidebar - Message List */}
         <div className="w-80 border-r border-gray-200 flex flex-col">
           <div className="p-4 border-b border-gray-200">
@@ -91,35 +143,38 @@ export default function Messages() {
             </div>
           </div>
           <div className="flex-1 overflow-y-auto">
-            {users.map((user) => (
-              <div
-                key={user.id}
-                onClick={() => setSelectedUser(user)}
-                className={`flex items-center gap-3 p-4 border-b border-gray-100 cursor-pointer transition-colors duration-200 ${
-                  selectedUser.id === user.id ? 'bg-[#EDE7E0] border-l-4 border-[#A67B5B]' : 'hover:bg-gray-50'
-                }`}
-              >
-                <img
-                  src={user.avatar}
-                  alt={user.name}
-                  className="w-10 h-10 rounded-full object-cover"
-                />
-                <div className="flex-1 overflow-hidden">
-                  <h4 className={`text-sm font-semibold truncate ${user.unread ? 'text-[#2C1810]' : 'text-gray-700'}`}>
-                    {user.name}
-                  </h4>
-                  <p className={`text-xs truncate ${user.unread ? 'text-[#A0522D] font-bold' : 'text-gray-500'}`}>
-                    {user.lastMessage}
-                  </p>
+            {conversations.length > 0 ? (
+              conversations.map((chat) => (
+                <div
+                  key={chat.id}
+                  onClick={() => setSelectedUser(chat.userData)}
+                  className={`flex items-center gap-3 p-4 border-b border-gray-100 cursor-pointer transition-colors duration-200 ${
+                    selectedUser?.id === chat.userData.id ? 'bg-[#EDE7E0] border-l-4 border-[#A67B5B]' : 'hover:bg-gray-50'
+                  }`}
+                >
+                  <img
+                    src={chat.userData.avatar}
+                    alt={chat.userData.name}
+                    className="w-10 h-10 rounded-full object-cover"
+                  />
+                  <div className="flex-1 overflow-hidden">
+                    <h4 className="text-sm font-semibold truncate text-gray-700">
+                      {chat.userData.name}
+                    </h4>
+                    <p className="text-xs truncate text-gray-500">
+                      {chat.lastMessage || "No messages yet."}
+                    </p>
+                  </div>
+                  <div className="flex-shrink-0 text-right">
+                    <span className="text-xs text-gray-400">{formatTime(chat.lastMessageTimestamp?.toDate())}</span>
+                  </div>
                 </div>
-                <div className="flex-shrink-0 text-right">
-                  <span className="text-xs text-gray-400">{user.time}</span>
-                  {user.unread && (
-                    <span className="block w-2 h-2 bg-green-500 rounded-full ml-auto mt-1"></span>
-                  )}
-                </div>
+              ))
+            ) : (
+              <div className="p-4 text-center text-gray-500">
+                No active conversations.
               </div>
-            ))}
+            )}
           </div>
         </div>
 
@@ -154,21 +209,21 @@ export default function Messages() {
 
               {/* Chat History */}
               <div className="flex-1 p-6 overflow-y-auto space-y-4">
-                {currentConversation.map((msg, index) => (
+                {messages.map((msg) => (
                   <div
-                    key={index}
-                    className={`flex ${msg.sender === 'admin' ? 'justify-end' : 'justify-start'}`}
+                    key={msg.id}
+                    className={`flex ${msg.senderId === SELLER_ID ? 'justify-end' : 'justify-start'}`}
                   >
                     <div
                       className={`max-w-xs p-3 rounded-xl ${
-                        msg.sender === 'admin' 
+                        msg.senderId === SELLER_ID 
                           ? 'bg-[#A67B5B] text-white rounded-br-none' 
                           : 'bg-gray-100 text-gray-800 rounded-bl-none'
                       }`}
                     >
                       <p className="text-sm">{msg.text}</p>
                       <span className="block mt-1 text-xs text-right opacity-70">
-                        {msg.time}
+                        {formatTime(msg.timestamp)}
                       </span>
                     </div>
                   </div>

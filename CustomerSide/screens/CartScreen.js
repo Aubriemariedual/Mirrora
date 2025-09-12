@@ -158,7 +158,7 @@ export default function CartScreen() {
       await batch.commit();
 
       Alert.alert("Order placed", "Your order has been created.");
-      navigation.navigate("OrderConfirmationScreen", { orderId: orderRef.id });
+      navigation.navigate("CheckoutScreen", { orderId: orderRef.id });
     } catch (err) {
       console.error("checkout error:", err);
       Alert.alert("Error", "Could not complete checkout");
